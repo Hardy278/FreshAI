@@ -1,0 +1,27 @@
+{
+  "model_dir": "artifacts/model",
+  "test_context": "data/processed/test_context.parquet",
+  "output_dir": "artifacts/experiment",
+  "simulation_days": 14,
+  "series_limit": 120,
+  "pricing": {
+    "min_gross_margin_rate": 0.10,
+    "price_rules": {
+      "min_multiplier": 0.5,
+      "max_multiplier": 1.0,
+      "price_step": 0.01
+    },
+    "planning_horizon_days": 7,
+    "holding_cost_rate_per_day": 0.0,
+    "max_daily_multiplier_change": null
+  },
+  "inputs": {
+    "regular_price": 1.0,
+    "cost_ratio": 0.7,
+    "shelf_life_days": 3,
+    "initial_inventory_days": 3.0,
+    "lead_time_days": 1,
+    "review_period_days": 1,
+    "safety_stock_days": 1.0
+  }
+}
