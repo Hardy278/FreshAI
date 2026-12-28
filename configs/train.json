@@ -22,6 +22,6 @@
     "early_stopping_rounds": 50,
     "eval_metric": "l1"
   },
-  "output_dir": "artifacts/model",
-  "processed_test_path": "data/processed/test_context.parquet"
+  "output_dir": "resources/model",
+  "processed_test_path": "resources/test_context.parquet"
 }

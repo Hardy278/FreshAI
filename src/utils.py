@@ -7,10 +7,23 @@ import importlib.metadata
 import json
 import logging
 import subprocess
+import sys
 from pathlib import Path
 from typing import Any, Iterable, Mapping
 
-PROJECT_ROOT = Path(__file__).resolve().parents[1]
+
+def _detect_project_root() -> Path:
+    """源码运行时指向项目根目录；打包成 exe 后指向打包资源所在目录。"""
+
+    if getattr(sys, "frozen", False):
+        bundled = getattr(sys, "_MEIPASS", None)
+        if bundled:
+            return Path(bundled)
+        return Path(sys.executable).resolve().parent
+    return Path(__file__).resolve().parents[1]
+
+
+PROJECT_ROOT = _detect_project_root()
 
 logger = logging.getLogger(__name__)
 

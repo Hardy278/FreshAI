@@ -32,8 +32,8 @@ def _check_keys(data: Mapping[str, Any], allowed: set[str], where: str) -> None:
 class ExperimentConfig:
     """定价仿真实验的输入配置。"""
 
-    model_dir: str = "artifacts/model"
-    test_context: str = "data/processed/test_context.parquet"
+    model_dir: str = "resources/model"
+    test_context: str = "resources/test_context.parquet"
     output_dir: str = "artifacts/experiment"
     simulation_days: int = 14
     series_limit: int | None = None

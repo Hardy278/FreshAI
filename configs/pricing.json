@@ -1,6 +1,6 @@
 {
-  "model_dir": "artifacts/model",
-  "test_context": "data/processed/test_context.parquet",
+  "model_dir": "resources/model",
+  "test_context": "resources/test_context.parquet",
   "output_dir": "artifacts/experiment",
   "simulation_days": 14,
   "series_limit": 120,

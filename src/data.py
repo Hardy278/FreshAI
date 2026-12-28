@@ -20,7 +20,7 @@ import requests
 
 logger = logging.getLogger(__name__)
 
-PROJECT_ROOT = Path(__file__).resolve().parents[2]
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
 RAW_DIR = PROJECT_ROOT / "data" / "raw"
 
 REPO_ID = "Dingdong-Inc/FreshRetailNet-LT"

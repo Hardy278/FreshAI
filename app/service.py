@@ -116,8 +116,8 @@ class PricingService:
 
     def __init__(
         self,
-        model_dir: str = "artifacts/model",
-        context_path: str = "data/processed/test_context.parquet",
+        model_dir: str = "resources/model",
+        context_path: str = "resources/test_context.parquet",
         config_path: str = "configs/pricing.json",
     ) -> None:
         self.model_dir = resolve_project_path(model_dir)

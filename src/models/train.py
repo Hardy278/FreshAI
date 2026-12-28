@@ -141,8 +141,8 @@ class DemandTrainingConfig:
     test_days: int = 28
     series_selection: SeriesSelectionConfig = field(default_factory=SeriesSelectionConfig)
     model: ModelParams = field(default_factory=ModelParams)
-    output_dir: str = "artifacts/model"
-    processed_test_path: str = "data/processed/test_context.parquet"
+    output_dir: str = "resources/model"
+    processed_test_path: str = "resources/test_context.parquet"
 
     def __post_init__(self) -> None:
         if self.raw_split not in RAW_FILES:

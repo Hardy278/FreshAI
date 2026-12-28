@@ -1,0 +1,67 @@
+name: Build Windows Release
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements-build.txt
+
+      - name: Source self-check
+        run: python run_app.py --check
+
+      - name: Build desktop app (onedir)
+        run: python scripts/build_exe.py --skip-check
+
+      - name: Smoke-test packaged exe
+        shell: pwsh
+        run: |
+          $exe = "dist\FreshAI\FreshAI.exe"
+          if (-not (Test-Path $exe)) { throw "missing packaged exe: $exe" }
+          $out = "build\ci_check.json"
+          $p = Start-Process -FilePath $exe -ArgumentList "--check", "--check-output", $out -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "packaged exe check failed, exit code $($p.ExitCode)" }
+          Get-Content $out
+
+      - name: Package zip
+        shell: pwsh
+        run: |
+          $zip = "dist\FreshAI-Windows-x64.zip"
+          if (Test-Path $zip) { Remove-Item $zip -Force }
+          Compress-Archive -Path "dist\FreshAI" -DestinationPath $zip -CompressionLevel Optimal
+          Get-Item $zip | Select-Object Name, Length
+
+      - name: Upload workflow artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: FreshAI-Windows-x64
+          path: dist/FreshAI-Windows-x64.zip
+          if-no-files-found: error
+
+      - name: Publish GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/FreshAI-Windows-x64.zip
+          generate_release_notes: true

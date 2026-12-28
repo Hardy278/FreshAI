@@ -12,6 +12,7 @@ from pathlib import Path
 from typing import Any, Mapping, Sequence
 
 import joblib
+import lightgbm  # noqa: F401 - joblib 反序列化 LGBMRegressor 时需要该模块
 import numpy as np
 import pandas as pd
 

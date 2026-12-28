@@ -7,18 +7,21 @@
 - **需求模型**：LightGBMRegressor，根据价格倍数与商品、门店、日历、天气、活动等上下文预测销量。
 - **动态定价**：在允许的价格范围内按 0.01 元（分）枚举候选价，按计划期预计价值选择当日建议价格；批次库存按先到期先卖处理，到期未售部分计为过期损失。
 - **对照仿真**：固定原价 vs 动态定价，在相同固定模型、库存规则和成本会计下比较收入、过期、毛利润等指标，支持用命令行临时覆盖输入参数。
-- **本地定价工作台**：网页应用，选择商品与日期、填写价格和库存条件后给出建议售价、预计销量和候选价格对比；右上角“设置 → 模型”显示固定模型信息。
+- **本地桌面定价工作台**：Tkinter 桌面窗口应用，可打包为独立应用目录（`dist/FreshAI/FreshAI.exe`，依赖在同目录 `_internal` 中）；选择商品与日期、填写价格和库存条件后给出建议售价、预计销量和候选价格对比；右上角“设置 → 模型”显示固定模型信息。
 - **可复现工程**：配置文件、分层代码、37 个单元测试和数据校验脚本。
 
 ## 目录结构
 
 ```text
+.github/workflows/release.yml  GitHub Actions 自动打包与 Release 发布
 configs/
   train.json              生产端训练配置
   pricing.json            消费端定价与仿真配置（含工作台默认输入）
-data/                     数据（不入库）
+data/                     下载的原始数据（不入库）
   raw/                    FreshRetailNet-LT 原始 Parquet
-  processed/              测试期上下文 test_context.parquet
+resources/                固定模型与测试上下文（随仓库提交，供应用与自动打包直接使用）
+  model/                  model.joblib、metadata.json、feature_importance.csv
+  test_context.parquet    测试期上下文
 src/
   data.py                 下载校验、读取、序列选择、时间切分
   features.py             特征构建（训练与推理共用）
@@ -33,15 +36,16 @@ src/
   utils.py                路径、JSON 读写与可复现性元数据
 app/
   service.py              工作台业务逻辑
-  server.py               本地 HTTP 服务（仅监听本机）
-  static/                 页面（HTML/CSS/JS）
+  gui.py                  本地桌面界面（Tkinter）
+run_app.py                桌面应用入口（支持 --check 自检）
 scripts/
   download.py             下载并校验数据
   train.py                生产端训练
   simulate.py             消费端对照仿真
-  serve.py                启动本地工作台
+  build_exe.py            用 PyInstaller 打包为 FreshAI 应用目录
 tests/                    单元测试
 artifacts/                模型与实验输出（不入库）
+build/、dist/             打包中间文件与生成的 exe（不入库）
 ```
 
 ## 运行环境与安装
@@ -52,7 +56,11 @@ Python 3.11（开发时使用 conda 环境 `freshai`），依赖见 `requirement
 python -m pip install -r requirements.txt
 ```
 
-主要依赖：pandas、NumPy、LightGBM、joblib、PyArrow、requests；工作台只使用 Python 标准库的 HTTP 服务与原生 HTML/CSS/JS，不需要 Node.js、npm 或外部 CDN。
+主要依赖：pandas、NumPy、LightGBM、scikit-learn、joblib、PyArrow、requests；桌面界面使用 Python 标准库自带的 Tkinter，不需要浏览器、Node.js 或外部 CDN。打包 exe 另需 PyInstaller，见 `requirements-build.txt`：
+
+```bash
+python -m pip install -r requirements-build.txt
+```
 
 ## 数据来源
 
@@ -96,12 +104,12 @@ python scripts/train.py --config configs/train.json
 - 20 个输入特征：城市、门店、管理组、三级品类、商品等 7 个类别特征，以及折扣、对数折扣、节假日、活动、降水、温度、湿度、风力、星期、日、月、周序号、是否周末 13 个数值特征。
 - 目标为 `log1p(销量)`，验证集早停得到 122 棵树，再用 Train+Valid 重训固定模型。
 
-输出到 `artifacts/model/`：
+输出到 `resources/`（会更新仓库中跟踪的固定模型与测试上下文，供应用和 GitHub Actions 直接使用）：
 
-- `model.joblib`：固定下来的 LightGBM 需求模型
-- `metadata.json`：特征定义、类别取值、训练配置、测试指标、数据校验信息
-- `feature_importance.csv`
-- 测试期完整上下文保存到 `data/processed/test_context.parquet`
+- `resources/model/model.joblib`：固定下来的 LightGBM 需求模型
+- `resources/model/metadata.json`：特征定义、类别取值、训练配置、测试指标、数据校验信息
+- `resources/model/feature_importance.csv`
+- `resources/test_context.parquet`：测试期完整上下文
 
 需求模型在测试集（仅不断货记录，1,551 行）上的指标：
 
@@ -143,17 +151,52 @@ python scripts/simulate.py --override inputs.shelf_life_days=4 \
 - `by_strategy.csv`：固定原价 vs 动态定价的汇总对比
 - `metadata.json`：配置快照与可复现性信息
 
-### 4. 本地定价工作台
+### 4. 本地桌面应用与 exe 打包
+
+从源码启动桌面窗口：
 
 ```bash
-python scripts/serve.py
-# 默认地址：http://127.0.0.1:8000
+python run_app.py
 ```
 
+打包为独立应用目录（推荐，默认方式）：
+
+```bash
+python scripts/build_exe.py
+# 输出：dist/FreshAI/FreshAI.exe 与同目录下的 _internal/ 文件夹
+```
+
+- 目录版启动时不需要解压到临时目录，双击 `dist/FreshAI/FreshAI.exe` 即可运行；分发时需要把整个 `dist/FreshAI` 文件夹一起发送（不能只拷贝 exe）。
+- 固定需求模型、测试上下文与 `configs/pricing.json` 都在该目录的 `_internal` 内，运行时不需要浏览器、Python 环境、Node.js 或网络。
+- 如需单文件版可用 `python scripts/build_exe.py --onefile`（输出 `dist/FreshAI.exe`），但单文件版运行时必须解压到系统临时目录，个别机器的临时目录受限时会启动失败，因此默认使用目录版。
 - 输入区：选择测试期的商品与日期（天气、节假日、历史折扣自动带出），填写原价、进价占比、最低毛利率、现有库存、剩余可售天数、持有成本与计划期。
 - 结果区：显示建议售价、价格倍数、今日预计销量、计划期预计价值，以及预计价值靠前的候选价格对比（候选价按分枚举）。
 - 右上角“设置 → 模型”：只显示固定模型的基本信息（模型类型、树数、测试 MAE、测试 WMAPE）。
-- 服务只监听本机 `127.0.0.1`；后台只加载固定模型、没有训练入口。
+- 后台只加载固定模型、没有训练入口。
+- 自检命令：`python run_app.py --check`（或 `FreshAI.exe --check --check-output result.json`），只检查模型与数据能否加载并完成一次定价；`--gui-check` 会短暂创建窗口并计算一次后关闭。
+
+说明：修改源码后需要重新执行 `python scripts/build_exe.py` 生成新的应用目录；修改 `configs/pricing.json` 的输入参数不需要重新训练模型，重新打包或在源码运行时即生效。若 Windows 提示“无法识别的应用”，是未签名的新程序被 SmartScreen 提醒，点击“更多信息 → 仍要运行”即可。
+
+### 5. GitHub Actions 自动打包发布
+
+仓库已配置 [.github/workflows/release.yml](.github/workflows/release.yml)，在 `windows-latest`
+上自动安装依赖、校验模型、打包目录版应用、对打包后的 exe 做模型自检，并把整个
+`dist/FreshAI` 目录压缩成 `FreshAI-Windows-x64.zip`。
+
+- **手动运行**：GitHub 仓库 → Actions → `Build Windows Release` → Run workflow；
+  构建完成后在本次运行的 Artifacts 中下载 `FreshAI-Windows-x64`。
+- **发布版本**：推送一个版本标签即可自动生成 GitHub Release 并附加 zip：
+
+  ```bash
+  git tag v1.0.0
+  git push origin v1.0.0
+  ```
+
+- 下载 zip 后解压整个 `FreshAI` 文件夹，双击其中的 `FreshAI.exe`（必须保留同目录的
+  `_internal`）。由于未做代码签名，从 GitHub 下载后 Windows 可能提示 SmartScreen，
+  点击“更多信息 → 仍要运行”即可。
+- 打包只需要仓库里的 `resources/`（固定模型与测试上下文，约 400 KB），不需要下载
+  315 MB 原始数据，也不会在 Actions 里重新训练模型。
 
 ## 定价决策规则
 
